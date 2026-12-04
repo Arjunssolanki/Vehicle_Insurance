@@ -1,4 +1,4 @@
-# MLOps Project - Vehicle Insurance Data Pipeline
+# Vehicle Insurance Propensity Pipeline: End-to-End MLOps with AWS S3, Docker & CI/CD
 
 Welcome to this MLOps project, designed to demonstrate a robust pipeline for managing vehicle insurance data. This project aims to impress recruiters and visitors by showcasing the various tools, techniques, services, and features that go into building and deploying a machine learning pipeline for real-world data management. Follow along to learn about project setup, data processing, model deployment, and CI/CD automation!
 
@@ -133,27 +133,39 @@ Welcome to this MLOps project, designed to demonstrate a robust pipeline for man
 
 ## 🔄 CI/CD Setup with Docker, GitHub Actions, and AWS
 
-### Step 16: Docker and GitHub Actions
+### Step 16 🐳 Quick Start: One-Command Docker Compose Execution (Recommended)
 
-1. Create `Dockerfile` and `.dockerignore`.
-2. Set up GitHub Actions with AWS authentication by creating secrets in GitHub for:
-   - `AWS_ACCESS_KEY_ID`
-   - `AWS_SECRET_ACCESS_KEY`
-   - `AWS_DEFAULT_REGION`
-   - `ECR_REPO`
+You can spin up the entire local cloud stack—**LocalStack S3**, **automated model registry seeding**, and the **FastAPI web application**—with a single command without manually configuring Conda or environment variables.
 
-### Step 17: AWS EC2 and ECR
+### Prerequisites
 
-1. Set up an EC2 instance for deployment.
-2. Install Docker on the EC2 machine.
-3. Connect EC2 as a self-hosted runner on GitHub.
+- Ensure **Docker Desktop** is running.
+- _(Optional)_ Create a `.env` file in the project root with your `MONGODB_URL` if you plan to trigger the `/train` endpoint.
 
-### Step 18: Final Steps
+### 1. Start the Full Stack
 
-1. Open the 5080 port on the EC2 instance.
-2. Access the deployed app by visiting `http://<public_ip>:5080`.
+Open a terminal in the project root directory (`Vehicle_Insurance`) and run:
 
----
+```bash
+docker compose up --build
+```
+
+What happens automatically under the hood:
+
+1. **`vehicle_localstack`**: Boots a LocalStack (`v4.4.0`) container emulating AWS S3 on port `4566` and waits until its health check passes.
+2. **`vehicle_s3_seeder`**: Creates the `my-model-mlopsproj` bucket and uploads the trained `model.pkl` artifact into `model-registry/model.pkl`.
+3. **`vehicle_insurance_app`**: Starts the FastAPI web server on container port `5000`, mapped to host port **`5080`** (avoiding Windows Hyper-V port `5000` reservations).
+
+### 2. Run Live Predictions
+
+1. Open your browser and navigate to: **`http://127.0.0.1:5080`**
+2. Enter customer and vehicle details into the web form and click **Submit** to view real-time **`Response-Yes`** or **`Response-No`** predictions.
+
+### 3. Stop and Clean Up Containers
+
+```bash
+docker compose down
+```
 
 ## 🛠️ Additional Resources
 

@@ -29,7 +29,9 @@ class S3Client:
                 
                 if is_local:
                     logging.info("Connecting S3Client to LocalStack (http://localhost:4566)...")
-                    localstack_url = "http://localhost:4566"
+                    #localstack_url = "http://localhost:4566"
+                    localstack_url = os.getenv("LOCALSTACK_ENDPOINT_URL", "http://localhost:4566")
+
                     
                     S3Client.s3_resource = boto3.resource(
                         's3',

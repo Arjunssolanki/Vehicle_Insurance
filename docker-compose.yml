@@ -1,0 +1,48 @@
+services:
+  localstack:
+    image: localstack/localstack:4.4.0
+    container_name: vehicle_localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3
+      - AWS_DEFAULT_REGION=us-east-1
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s3-seeder:
+    image: python:3.10-slim-bookworm
+    container_name: vehicle_s3_seeder
+    depends_on:
+      localstack:
+        condition: service_healthy
+    environment:
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+    volumes:
+      - ./artifact:/app/artifact
+    working_dir: /app
+    command: >
+      sh -c "pip install --no-cache-dir boto3 &&
+      python -c \"import boto3; s3 = boto3.client('s3', endpoint_url='http://localstack:4566'); s3.create_bucket(Bucket='my-model-mlopsproj'); s3.upload_file('artifact/08_23_2026_00_20_20/model_trainer/trained_model/model.pkl', 'my-model-mlopsproj', 'model-registry/model.pkl'); print('S3 seeded!')\""
+
+  app:
+    build: .
+    container_name: vehicle_insurance_app
+    ports:
+      - "5080:5000"
+    depends_on:
+      s3-seeder:
+        condition: service_completed_successfully
+    environment:
+      - IS_LOCAL=True
+      - LOCALSTACK_ENDPOINT_URL=http://localstack:4566
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - MONGODB_URL=${MONGODB_URL}
+    command: ["python", "app2.py"]

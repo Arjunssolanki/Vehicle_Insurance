@@ -21,3 +21,6 @@ s3.upload_file(
     'model-registry/model.pkl'
 )
 print("LocalStack environment seeded successfully!")
+
+
+

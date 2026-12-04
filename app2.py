@@ -82,8 +82,7 @@ class DataForm:
             self.Vehicle_Damage_Yes = int(form.get("Vehicle_Damage_Yes")) if form.get("Vehicle_Damage_Yes") is not None else 0
         except Exception as e:
             raise Exception(f"Failed to process and cast numeric form variables: {str(e)}")
-
-
+ 
 @app.on_event("startup")
 def load_production_model():
     """
@@ -96,9 +95,20 @@ def load_production_model():
         is_local = os.getenv("IS_LOCAL", "True").lower() == "true"
         if is_local:
             logging.info("Startup Check: Verifying LocalStack bucket infrastructure...")
+            
+            # Smart URL resolution: Use host.docker.internal inside containers, fallback to localhost
+            if os.path.exists('/.dockerenv'):
+                #resolved_endpoint = "http://docker.internal"
+                resolved_endpoint = os.getenv("LOCALSTACK_ENDPOINT_URL", "http://docker.internal")
+            else:
+                #resolved_endpoint = "http://localhost:4566"
+                resolved_endpoint = os.getenv("LOCALSTACK_ENDPOINT_URL", "http://localhost:4566")
+                
+            logging.info(f"Connecting to S3 Mock Gateway via endpoint: {resolved_endpoint}")
+            
             s3_client = boto3.client(
                 "s3",
-                endpoint_url="http://localhost:4566",
+                endpoint_url=resolved_endpoint,
                 aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", "test"),
                 aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", "test"),
                 region_name="us-east-1"
@@ -110,6 +120,8 @@ def load_production_model():
             except Exception:
                 logging.info(f"Bucket [{MODEL_BUCKET_NAME}] missing from LocalStack. Auto-generating it now...")
                 s3_client.create_bucket(Bucket=MODEL_BUCKET_NAME)
+        else:
+            logging.info("Startup Check: Production environment detected. Skipping LocalStack initialization.")
 
         # Initialize the global estimator tracking wrapper
         logging.info("API Startup: Connecting and initializing production model estimator...")
@@ -120,8 +132,7 @@ def load_production_model():
     except Exception as e:
         logging.error(f"Failed to load the model during server startup initialization: {str(e)}")
         raise MyException(e, sys)
-
-
+ 
 # Route to render the main page with the form
 @app.get("/", tags=["authentication"])
 async def index(request: Request):
@@ -175,26 +186,27 @@ async def predictRouteClient(request: Request):
         vehicle_df = vehicle_data.get_vehicle_input_data_frame()
 
         # Initialize the prediction pipeline
-        model_predictor = VehicleDataClassifier()
+        #model_predictor = VehicleDataClassifier()
+        prediction_result = estimator.predict(dataframe=vehicle_df)
 
         # Make a prediction and retrieve the result scalar safely
-        prediction_result = model_predictor.predict(dataframe=vehicle_df)
+        #prediction_result = model_predictor.predict(dataframe=vehicle_df)
         
         # Extract individual prediction value scalar integer (0 or 1)
+        #value = prediction_result if hasattr(prediction_result, "__getitem__") else prediction_result
         value = prediction_result[0] if hasattr(prediction_result, "__getitem__") else prediction_result
+
 
         # Interpret the prediction result as 'Response-Yes' or 'Response-No'
         status = "Response-Yes" if int(value) == 1 else "Response-No"
 
         return templates.TemplateResponse(
-            request,
-            "vehicledata.html",
-            {"context": status}
+            request, "vehicledata.html", {"request": request, "context": status}
         )
-        
-    except Exception as e:
-        return {"status": False, "error": f"{e}"}
 
-# Main entry point to start the FastAPI server
+    except Exception as e:
+        return Response(f"Error Occurred! {e}")
+
+
 if __name__ == "__main__":
     app_run(app, host=APP_HOST, port=APP_PORT)
